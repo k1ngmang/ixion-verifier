@@ -1,43 +1,65 @@
-# Ixion Verifier
+<div align="center">
+  <img src="assets/logo.png" width="500" alt="Ixion planet with a check mark">
+  <h1>Ixion Verifier</h1>
+  <p>Lean 4 proofs and executable checks for the <a href="https://github.com/ixionlang/ixion">Ixion compiler</a>.</p>
+  <a href="https://github.com/k1ngmang/ixion-verifier/actions/workflows/lean.yml"><img src="https://github.com/k1ngmang/ixion-verifier/actions/workflows/lean.yml/badge.svg?branch=main" alt="Lean CI on main"></a>
+  <a href="lean-toolchain"><img src="https://img.shields.io/badge/Lean-4.34.0-3d6ac9" alt="Lean 4.34.0"></a>
+  <img src="https://img.shields.io/badge/AI--Assisted-3d6ac9" alt="AI-Assisted">
+  <p><a href="#build-and-check">Build</a> · <a href="#architecture">Architecture</a> · <a href="#check-the-kotlin-optimizer">Kotlin integration</a></p>
+</div>
 
-Формальная модель отдельных алгоритмов Ixion на Lean 4.34.0. Для сборки нужен Elan. Внешних библиотек Lean нет.
+Ixion Verifier proves that a model of Ixion’s Boolean optimizer preserves the value of every pure Boolean expression and never increases its node count. It also formalizes how the type checker selects a numeric conversion when assigning a value to a union.
+
+## Build and check
+
+Install [Elan](https://github.com/leanprover/elan#installation) and run the following commands from the repository root. Elan selects the version in [lean-toolchain](lean-toolchain). The proofs use only Lean’s standard library.
 
 ```sh
 lake build
 lake env lean -DwarningAsError=true Checks.lean
 ```
 
-Первая команда проверяет доказательства. Вторая проверяет примеры упрощений и выводит зависимости ключевых теорем от аксиом. В CI выполняются проверки Lean без локального репозитория Ixion.
+The first command checks the proofs imported by [Ixion.lean](Ixion.lean). The second checks concrete rewrites and prints the axioms used by the main theorems. The [Lean workflow](.github/workflows/lean.yml) runs on pushes and pull requests. The Kotlin integration runs separately.
 
-## Булев оптимизатор
+## Architecture
 
-[Boolean.lean](Ixion/Optimizer/Boolean.lean) моделирует чистые выражения над булевыми литералами и переменными с операциями !, &&, ||, ^, == и !=. Окружение сопоставляет каждому идентификатору стабильное булево значение. Вызовы, исключения, изменения состояния и разрешение имён за пределами модели.
+### Boolean optimization
 
-- `normalize_correct` доказывает сохранение значения при переводе в полином Жегалкина.
-- `emit_correct` доказывает корректность обратной сборки выражения.
-- `candidate_correct` охватывает выбор между прямой формой и отрицанием дополнения.
-- `rewrite_correct` и `rewrite_size` доказывают сохранение значения и невозрастание числа узлов при обходе снизу вверх. На каждом шаге произвольный предикат `allow` может запретить локальную оптимизацию.
+[Boolean.lean](Ixion/Optimizer/Boolean.lean) defines an expression tree and an evaluator. Each variable reads a fixed Boolean value from an environment. The model covers literals, variables, negation, AND, OR, XOR, equality and inequality.
 
-Моном представлен списком индексов вместо битовой маски. Порядок слагаемых и ассоциативная группировка могут отличаться от Kotlin. Модель не воспроизводит счётчики ресурсов и не гарантирует одинаковую форму результата. На больших входах нормализация может быть экспоненциальной.
+| Stage | Operation | Guarantee |
+| --- | --- | --- |
+| Normalize | Convert the expression to a Zhegalkin polynomial. Equal terms cancel under XOR. | `normalize_correct` |
+| Emit | Rebuild each monomial with AND and join the terms with XOR. | `emit_correct` |
+| Choose | Compare the direct expression with the negation of its complement. Keep the input unless the chosen expression is smaller. | `optimize_correct`, `optimize_size` |
+| Traverse | Rewrite children before their parent. A predicate can veto any local rewrite. | `rewrite_correct`, `rewrite_size` |
 
-## Проверка Kotlin
+For example, `(a ^ b) ^ a` reduces to `b` because the two occurrences of `a` cancel. [Checks.lean](Checks.lean) checks this result and other examples, including a traversal with a size limit.
 
-Нужны JDK 21 и локальная копия Ixion с Gradle Wrapper. На Linux задайте JAVA_HOME.
+### Numeric conversions
+
+[Widening.lean](Ixion/Types/Widening.lean) orders numeric types as `char → int → float → double`. An exact union member takes precedence. Otherwise, exactly one member must accept the source through widening.
+
+For example, `float` selects the exact member of `float | double`. An `int` can widen to either member, so the compiler rejects the ambiguous conversion. The proofs cover target selection for normalized numeric unions. Rounding and overflow are outside this model.
+
+## Check the Kotlin optimizer
+
+This optional check requires JDK 21 and a local [Ixion checkout](https://github.com/ixionlang/ixion) with its Gradle wrapper. On Linux, set `JAVA_HOME` to your JDK 21 installation. On macOS, the script selects JDK 21 automatically.
 
 ```sh
-./scripts/check-ixion.sh ~/me/github/ixion
+./scripts/check-ixion.sh /path/to/ixion
 ```
 
-[Export.java](scripts/Export.java) создаёт 50 типизированных деревьев, включая пример с девятью переменными и 48 деревьев с фиксированным seed 7391. Он сериализует вход до вызова BooleanAlgebraVisitor.rewriteExpression и результат после вызова. Для каждой пары Lean проверяет равенство при любом окружении через bv_decide и сравнивает число узлов через decide. Временный файл доказательств удаляется после запуска.
+The [script](scripts/check-ixion.sh) builds Ixion with Gradle. [Export.java](scripts/Export.java) records each typed expression before and after calling Kotlin’s `BooleanAlgebraVisitor.rewriteExpression`. It generates Lean goals for 50 pairs, including 48 expressions from a fixed seed and a nine-variable expression that exceeds the optimizer’s variable limit.
 
-На Ixion c2c2cee4b3cfbbd91fb4de954b7391490820abbb прошли все 50 пар, 48 деревьев изменились. Доверяем корректности перевода Java AST в Lean. Выборка не доказывает корректность Kotlin для всех входов, генерации JVM-кода или всего компилятора.
+Lean checks each pair for equal values under **every Boolean assignment** and verifies that the output tree is no larger. A failed check exits with a nonzero status.
 
-## Числовые типы
+### Scope of the evidence
 
-[Widening.lean](Ixion/Types/Widening.lean) задаёт порядок char → int → float → double и выбор цели для числового union без повторов. Доказаны транзитивность расширения, приоритет точного совпадения, критерий единственной конверсии и допустимость выбранной цели. Теорема ambiguous_direct показывает, почему int нельзя напрямую подставить в float | double. Округление значений здесь не моделируется.
+The general proofs apply to the Lean model. Kotlin uses bit masks and explicit resource limits, while Lean uses lists of variable indices and a predicate that can skip a rewrite. The two implementations can produce different trees with the same meaning.
 
-## Дальше
+The integration check relies on the Java exporter to translate both trees faithfully. It covers the sampled Kotlin rewrites. Calls with side effects, JVM code generation and whole-program correctness remain outside the proofs.
 
-1. Расширить модель типов на нормализацию union, never, any и инвариантные контейнеры. Сравнить с TypeRelations.kt.
-2. Уточнить семантику переполнения и проверить свёртку констант на 32-битных значениях. Регрессионные примеры для сравнения с --optimize включают 2147483647 + 1, 50000 * 50000 и 16777216.0 == 16777217.0.
-3. Для pattern matching начать с покрытия bool и произведений. Различать исчерпывающее покрытие, найденный пропуск и исчерпание бюджета.
+## License
+
+See [LICENSE](LICENSE) for the GNU General Public License, version 3.
