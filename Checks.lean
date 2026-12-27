@@ -32,6 +32,12 @@ example : exhaustive [⟨[], false⟩, ⟨[none], false⟩] = false := by decide
 example : exhaustive [⟨[], false⟩, ⟨[some true], true⟩, ⟨[some false], true⟩] = true := by decide
 #print axioms exhaustive_correct
 #print axioms safe_element
+example : Variants.exhaustive [⟨0, 0, false⟩, ⟨1, 1, true⟩] [.arm 0 []] = true := by decide
+example : Variants.exhaustive [⟨0, 0, false⟩, ⟨1, 1, false⟩] [.arm 0 []] = false := by decide
+example : Variants.exhaustive [⟨0, 0, false⟩, ⟨1, 1, false⟩]
+    [.arm 0 [], .arm 1 [some true], .arm 1 [some false]] = true := by decide
+#print axioms Variants.exhaustive_iff_all
+#print axioms Variants.drop_uninhabited
 end CoverageChecks
 
 #print axioms rewrite_correct
