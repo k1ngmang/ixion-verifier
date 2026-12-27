@@ -60,3 +60,21 @@ example : assignable (.param ⟨box, 0⟩)
 #print axioms applied_invariant
 #print axioms function_invariant
 end StructuralChecks
+
+namespace SubstitutionChecks
+open Ixion.Types.Structural
+
+private def p : Param := ⟨⟨"demo", "Pair", .adt⟩, 0⟩
+private def q : Param := ⟨p.owner, 1⟩
+private def chain (k : Param) : Ixion.Types.Structural.Ty :=
+  if k = p then .param q else if k = q then .num .int else .param k
+
+example : subst chain (.param p) = .param q := by decide
+example : subst (compose chain chain) (.param p) = .num .int := by decide
+example : subst (replace p (.list (.param p))) (.param p) = .list (.param p) := by decide
+example : subst chain (.fn (.cons (.list (.param p)) .nil) (.param q)) =
+    .fn (.cons (.list (.param q)) .nil) (.num .int) := by decide
+
+#print axioms subst_compose
+#print axioms subst_assignable
+end SubstitutionChecks
