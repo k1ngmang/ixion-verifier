@@ -14,6 +14,20 @@ example : optimize (.bin .xor (.lit true) a) = .neg a := by decide
 example : optimize (.bin .disj a b) = .bin .disj a b := by decide
 example : rewrite (fun e => nodes e ≤ 3) (.bin .disj (.bin .xor a a) b) = b := by decide
 
+namespace CoverageChecks
+open Ixion.Matching
+
+example : useful [[some true, none], [some false, none]] [none, none] = false := by decide
+example : useful [[some true, none], [none, some true]] [none, none] = true := by decide
+example : useful [[none, some false]] [some true, some false] = false := by decide
+example : useful (unconditional [⟨[none], true⟩]) [none] = true := by decide
+example : useful [] [] = true := by decide
+example : useful [[]] [] = false := by decide
+
+#print axioms useful_correct
+#print axioms checked_case
+end CoverageChecks
+
 #print axioms rewrite_correct
 #print axioms rewrite_size
 #print axioms Ixion.Types.target_sound
