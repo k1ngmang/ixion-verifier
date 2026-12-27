@@ -1,3 +1,4 @@
+import Ixion.Semantics.Checker
 import Ixion.Semantics.Core
 import Ixion.Optimizer.Integer
 import Ixion.Optimizer.Boolean
