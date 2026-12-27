@@ -1,0 +1,94 @@
+import com.kingmang.ixion.runtime.*;
+import com.kingmang.ixion.typechecker.SemanticTypes;
+import com.kingmang.ixion.types.PrimitiveType;
+import com.kingmang.ixion.types.Type;
+import com.kingmang.ixion.types.TypeRelations;
+import com.kingmang.ixion.types.UnionType;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/** Export concrete results, leaving the expected answers to the Lean model. */
+class ExportTypes {
+    record Sample(String input, Type semantic, IxType runtime) {}
+
+    static final List<PrimitiveType> atoms = List.of(
+        PrimitiveType.INT, PrimitiveType.FLOAT, PrimitiveType.DOUBLE, PrimitiveType.BOOL);
+    static final List<BuiltInType> runtimeAtoms = List.of(
+        BuiltInType.INT, BuiltInType.FLOAT, BuiltInType.DOUBLE, BuiltInType.BOOLEAN);
+    static final Sample never = new Sample(".never", PrimitiveType.NEVER, NeverType.INSTANCE);
+    static final Sample any = new Sample(".any", PrimitiveType.ANY, BuiltInType.ANY);
+    static int checked = 0;
+
+    static int id(Type t) {
+        int index = atoms.indexOf(t);
+        if (index < 0) throw new AssertionError("Unexpected alternative: " + t);
+        return index;
+    }
+
+    // Inspect the original shape before the JVM adapter can normalize it again.
+    static String form(Type t) {
+        if (t == PrimitiveType.NEVER) return "(.finite [])";
+        if (t == PrimitiveType.ANY) return ".top";
+        if (t instanceof UnionType u) {
+            if (u.getAlternatives().size() < 2) throw new AssertionError(u);
+            return "(.finite " + u.getAlternatives().stream().map(ExportTypes::id).sorted().toList() + ")";
+        }
+        return "(.finite [" + id(t) + "])";
+    }
+
+    static Sample union(List<Sample> inputs) {
+        String raw = inputs.stream().map(Sample::input).collect(Collectors.joining(", ", "(ofList [", "])"));
+        Type sem = UnionType.Companion.of(inputs.stream().map(Sample::semantic).toList());
+        IxType jvm = com.kingmang.ixion.runtime.UnionType.Companion.of(
+            inputs.stream().map(Sample::runtime).toList());
+        if (jvm instanceof com.kingmang.ixion.runtime.UnionType u) {
+            if (u.getTypes().size() < 2) throw new AssertionError(raw);
+            for (IxType t : u.getTypes())
+                if (!runtimeAtoms.contains(t)) throw new AssertionError(raw + " contains " + t);
+        }
+        if (!sem.equals(SemanticTypes.INSTANCE.of(jvm))) throw new AssertionError(raw + " differs on JVM");
+        System.out.printf("example : normalize %s = %s := by decide%n", raw, form(sem));
+        checked++;
+        return new Sample(raw, sem, jvm);
+    }
+
+    public static void main(String[] args) {
+        System.out.println("""
+            import Ixion
+            open Ixion.Types.Union
+            -- IDs 0..2 are int, float, double in widening order. ID 3 is bool.
+            open Ixion.Types
+            def number : Nat → Option Numeric
+              | 0 => some .int
+              | 1 => some .float
+              | 2 => some .double
+              | _ => none
+            def widen (dst src : Nat) : Bool :=
+              match number dst, number src with
+              | some d, some s => canWiden d s
+              | _, _ => false
+            """);
+        var forms = new ArrayList<Sample>();
+        for (int mask = 0; mask < (1 << atoms.size()); mask++) {
+            var members = new ArrayList<Sample>();
+            for (int i = 0; i < atoms.size(); i++)
+                if ((mask & (1 << i)) != 0)
+                    members.add(new Sample("(.atom " + i + ")", atoms.get(i), runtimeAtoms.get(i)));
+            forms.add(union(members));
+        }
+        forms.add(any);
+        for (Sample dst : forms) {
+            for (Sample src : forms) {
+                union(List.of(dst, src, never, dst));
+                System.out.printf("example : assignable widen %s %s = %s := by decide%n",
+                    form(dst.semantic()), form(src.semantic()),
+                    TypeRelations.INSTANCE.isAssignable(dst.semantic(), src.semantic()));
+            }
+        }
+        // A reflected java.lang.Object must collapse the runtime union to built-in any.
+        var external = new ExternalType(Object.class);
+        if (com.kingmang.ixion.runtime.UnionType.Companion.of(List.of(BuiltInType.INT, external))
+                != BuiltInType.ANY) throw new AssertionError("Object should absorb int");
+        System.err.printf("%d union cases, %d assignments, JVM Object check%n", checked, forms.size() * forms.size());
+    }
+}
