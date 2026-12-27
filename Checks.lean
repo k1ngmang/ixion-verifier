@@ -38,6 +38,15 @@ example : Variants.exhaustive [⟨0, 0, false⟩, ⟨1, 1, false⟩]
     [.arm 0 [], .arm 1 [some true], .arm 1 [some false]] = true := by decide
 #print axioms Variants.exhaustive_iff_all
 #print axioms Variants.drop_uninhabited
+open Ixion.Matching.Inhabitation
+private def cycleOnly : Graph := fun _ => [[0]]
+private def withBase : Graph := fun i => if i = 0 then [[1]] else [[0], []]
+example : ¬ InhabitedAt cycleOnly 0 := safe_to_omit cycleOnly 2 0 (by decide)
+example : InhabitedAt withBase 0 := ⟨2, by decide⟩
+example : search cycleOnly true 1 [] 0 = true := by decide
+example : search withBase false 2 [] 0 = true := by decide
+#print axioms safe_to_omit
+#print axioms lower
 end CoverageChecks
 
 #print axioms rewrite_correct
