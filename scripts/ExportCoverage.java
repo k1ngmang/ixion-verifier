@@ -1,6 +1,9 @@
 import com.kingmang.ixion.matching.*;
 import com.kingmang.ixion.runtime.BuiltInType;
 import com.kingmang.ixion.runtime.IxType;
+import com.kingmang.ixion.runtime.CollectionUtil;
+import com.kingmang.ixion.runtime.MatchRuntime;
+import com.kingmang.ixion.runtime.ListType;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -14,6 +17,65 @@ class ExportCoverage {
     static String lean(List<CoverPattern> row) {
         return row.stream().map(p -> p.getConstructor() == null ? "none" :
             "some " + p.getConstructor().getLabel()).collect(Collectors.joining(", ", "[", "]"));
+    }
+
+    static void lists(List<List<CoverPattern>> prefixes) {
+        var list = new ListType(BuiltInType.BOOLEAN);
+        var wildcard = pattern(null);
+        var nil = PatternChecker.Companion.nilConstructor();
+        var cons = PatternChecker.Companion.consConstructor(list);
+        var plans = new ArrayList<CoverPattern>();
+        var terms = new ArrayList<String>();
+        System.out.println("open Ixion.Matching.Lists");
+        for (var fields : prefixes) for (boolean rest : new boolean[]{false, true}) {
+            var cover = rest ? wildcard : new CoverPattern(nil, List.of());
+            for (var head : fields.reversed()) cover = new CoverPattern(cons, List.of(head, cover));
+            plans.add(cover);
+            String pat = "⟨" + lean(fields) + ", " + rest + "⟩";
+            terms.add(pat);
+            var tests = fields.stream().<PatternTest>map(p -> p.getConstructor() == null ?
+                PatternTest.AnyValue.INSTANCE : new PatternTest.Literal("bool", p.getConstructor().getLabel())).toList();
+            var sequence = new PatternTest.Sequence(tests, rest ? PatternTest.AnyValue.INSTANCE : null);
+            var encoded = PatternCodec.INSTANCE.encode(sequence);
+            for (int n = 0; n <= 4; n++) for (int bits = 0; bits < (1 << n); bits++) {
+                var values = new ArrayList<Boolean>();
+                for (int i = 0; i < n; i++) values.add((bits & (1 << i)) != 0);
+                var input = new CollectionUtil.IxListWrapper(values, "BOOLEAN");
+                boolean actual = MatchRuntime.matches(input, encoded, new String[0]);
+                System.out.printf("example : matchesList %s %s = %s := by decide%n", pat, values, actual);
+                if (!actual) continue;
+                for (int i = 0; i < fields.size(); i++)
+                    if (!values.get(i).equals(MatchRuntime.extract(input, "i" + i)))
+                        throw new AssertionError("element " + i);
+                if (rest) {
+                    var suffix = (CollectionUtil.IxListWrapper) MatchRuntime.extract(input, "r" + fields.size());
+                    if (suffix.size() != n - fields.size()) throw new AssertionError("tail length");
+                    for (int i = 0; i < suffix.size(); i++)
+                        if (!values.get(i + fields.size()).equals(suffix.element(i)))
+                            throw new AssertionError("tail " + i);
+                }
+            }
+        }
+        var rng = new Random(7391);
+        for (int trial = 0; trial < 256; trial++) {
+            var rows = new ArrayList<List<CoverPattern>>();
+            var patterns = new ArrayList<String>();
+            // Alternate between matrices with and without the empty-list case.
+            if (trial % 2 == 0) {
+                rows.add(List.of(plans.getFirst()));
+                patterns.add(terms.getFirst());
+            }
+            int count = rng.nextInt(10);
+            for (int i = 0; i < count; i++) {
+                int index = rng.nextInt(plans.size());
+                rows.add(List.of(plans.get(index)));
+                patterns.add(terms.get(index));
+            }
+            boolean complete = new PatternCoverage().witness(rows, List.of(wildcard), List.of(list), 0) == null;
+            System.out.printf("#eval unless exhaustive %s == %s do throw (IO.userError \"list matrix %d\")%n",
+                patterns, complete, trial);
+        }
+        System.err.printf("%d list matches, 256 coverage queries%n", 31 * plans.size());
     }
 
     public static void main(String[] args) {
@@ -38,6 +100,11 @@ class ExportCoverage {
             System.out.printf("#eval checkMatrix %d %s %s%n", mask,
                 rows.stream().map(ExportCoverage::lean).toList(), answers);
         }
+        var prefixes = new ArrayList<List<CoverPattern>>();
+        prefixes.add(List.of());
+        for (var p : patterns) prefixes.add(List.of(p));
+        prefixes.addAll(queries);
+        lists(prefixes);
         System.err.println("512 Boolean matrices × 9 usefulness queries");
     }
 }
