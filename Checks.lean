@@ -39,3 +39,24 @@ example : assignable numericWiden (.finite [1, 2]) (.finite [1]) = true := by de
 example : assignable numericWiden (.finite [1, 2]) (.finite [0, 1]) = false := by decide
 example : assignable numericWiden .top (.finite []) = true := by decide
 example : assignable numericWiden (.finite []) .top = false := by decide
+
+namespace StructuralChecks
+open Ixion.Types.Structural
+
+private def box : Decl := ⟨"demo", "Box", .struct⟩
+private def integer := Ty.num .int
+private def real := Ty.num .float
+
+example : assignable real integer = true := by decide
+example : assignable (.list real) (.list integer) = false := by decide
+example : assignable (.list .any) (.list .never) = false := by decide
+example : assignable (.applied box (.cons real .nil))
+    (.applied box (.cons integer .nil)) = false := by decide
+example : assignable (.fn .nil real) (.fn .nil integer) = false := by decide
+example : assignable .any (.tuple integer (.cons (.list .unknown) .nil)) = false := by decide
+example : assignable (.param ⟨box, 0⟩)
+    (.param ⟨{box with moduleName := "other"}, 0⟩) = false := by decide
+
+#print axioms applied_invariant
+#print axioms function_invariant
+end StructuralChecks
