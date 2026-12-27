@@ -1,5 +1,23 @@
 import Ixion
 
+namespace CoreChecks
+open Ixion.Core
+
+example : HasType (andThen (.bool false) (.trap .panic)) .bool :=
+  .select .bool .trap .bool
+example : Step (andThen (.bool false) (.trap .panic)) (.bool false) := short_and _
+example : Step (.arith .add (.trap .panic) (.trap .arithmetic)) (.trap .panic) := .failLeft
+example : Step (.arith .div (.int 1) (.int 0)) (.trap .arithmetic) := .computeInt
+example : ¬ HasType (.arith .add (.bool true) (.int 0)) .int := by
+  intro h
+  cases h with
+  | arith left _ => cases left
+
+#print axioms safety
+#print axioms deterministic
+#print axioms terminates
+end CoreChecks
+
 namespace IntegerChecks
 open Ixion.Integer
 
