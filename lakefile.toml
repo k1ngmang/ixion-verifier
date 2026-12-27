@@ -1,0 +1,7 @@
+name = "ixion-verifier"
+version = "0.1.0"
+defaultTargets = ["Ixion"]
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "Ixion"
