@@ -25,6 +25,11 @@ example : evaluate (.arith .add (.trap .panic) (.arith .div (.int 1) (.int 0))) 
 #print axioms check_iff
 #print axioms checked_result
 #print axioms fold_in_core
+example : evaluate (orElseBool (.bool true) (.trap .panic)) = some (.bool true) := by decide
+example : evaluate (binaryBool .xor (.bool true) (.trap .panic)) = some (.trap .panic) := by decide
+#print axioms rewrite_context
+#print axioms fold_context
+#print axioms unsafe_cancellation
 end CoreChecks
 
 namespace IntegerChecks
