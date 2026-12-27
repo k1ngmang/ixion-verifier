@@ -2,6 +2,17 @@ import Ixion
 
 open Ixion.Boolean
 
+namespace FlowChecks
+open Ixion.Flow
+
+example : exits (.branch .ret (.expr true)) = true := by decide
+example : exits (.branch .ret .skip) = false := by decide
+example : exits (.loop .ret) = false := by decide
+example : exits (block [.expr false, .ret, .skip]) = true := by decide
+#print axioms exits_sound
+#print axioms may_continue
+end FlowChecks
+
 private def a := Expr.var 0
 private def b := Expr.var 1
 

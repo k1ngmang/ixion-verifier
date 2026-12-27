@@ -11,4 +11,5 @@
 - [Numeric conversions](Ixion/Types/Widening.lean) — proved that numeric widening is transitive and that conversion to a normalized numeric union prefers an exact match. Without one, exactly one alternative must accept the source type.
 - [Boolean pattern coverage](Ixion/Matching/Boolean.lean) — proved usefulness, redundancy and exhaustiveness for Boolean pattern matrices of arbitrary width. Exhaustive unguarded rows guarantee a selected branch for any normally returning guards. Compared all 4,608 two-column matrix and query combinations with Kotlin.
 - [Compiler integration](scripts/check-ixion.sh) — added checks for 50 pairs of expressions captured before and after Ixion’s Kotlin Boolean optimizer runs. Lean checks each pair for equivalence under every Boolean assignment and verifies that the output tree is no larger.
+- [Control flow](Ixion/Semantics/ControlFlow.lean) — proved that a statement marked as exiting cannot fall through when `never` expressions do not return normally. Compared 910 decisions with Kotlin.
 - [Continuous integration](.github/workflows/lean.yml) — added proof builds and example checks on pushes and pull requests.
