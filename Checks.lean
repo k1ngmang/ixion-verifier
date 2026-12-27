@@ -20,6 +20,15 @@ example : rewrite (fun e => nodes e ≤ 3) (.bin .disj (.bin .xor a a) b) = b :=
 
 open Ixion.Types.Union
 
+#print axioms normalized_composition
+#print axioms exact_after_substitution
+#print axioms Ambiguity.widening_not_stable
+
+example : normalize (substitute (fun _ => .never) (.union (.atom 0) (.atom 1))) =
+    .finite [] := by decide
+example : normalize (substitute (fun _ => .any) (.union (.atom 0) .never)) =
+    .top := by decide
+
 -- Normalization keeps distinct numeric alternatives even when widening is possible.
 example : normalize (.union (.atom 1) (.union .never (.union (.atom 0) (.atom 1)))) =
     .finite [0, 1] := by decide
