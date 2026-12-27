@@ -21,3 +21,4 @@
 
 - [Closed expression core](Ixion/Semantics/Core.lean) — proved progress, preservation, determinism and termination for typed, loop-free Boolean selection and 32-bit arithmetic. Evaluation can end in a value or an explicit panic or arithmetic failure.
 - [Executable type checker and interpreter](Ixion/Semantics/Checker.lean) — proved agreement with declarative typing and step semantics. Checked expressions cannot encounter a dynamic type error. Integer folding preserves the interpreter result, including arithmetic failure.
+- [Contextual equivalence](Ixion/Semantics/Boolean.lean) — proved that pure Boolean rewrites and reference integer folding preserve evaluation inside any expression context of the closed core. Added a counterexample to XOR cancellation on failing operands.
