@@ -16,6 +16,15 @@ example : ¬ HasType (.arith .add (.bool true) (.int 0)) .int := by
 #print axioms safety
 #print axioms deterministic
 #print axioms terminates
+example : check (.arith .add (.bool true) (.int 1)) .int = false := by decide
+example : evaluate (.arith .add (.bool true) (.int 1)) = none := by decide
+example : evaluate (andThen (.bool false) (.trap .panic)) = some (.bool false) := by decide
+example : evaluate (.arith .div (.int 1) (.int 0)) = some (.trap .arithmetic) := by decide
+example : evaluate (.arith .add (.trap .panic) (.arith .div (.int 1) (.int 0))) =
+    some (.trap .panic) := by decide
+#print axioms check_iff
+#print axioms checked_result
+#print axioms fold_in_core
 end CoreChecks
 
 namespace IntegerChecks
