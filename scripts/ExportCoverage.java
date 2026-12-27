@@ -119,6 +119,52 @@ class ExportCoverage {
         }
     }
 
+    static AdtDeclaration declaration(String name) {
+        return new AdtDeclaration(new DeclarationId("recursive", name, DeclarationKind.ADT), List.of());
+    }
+
+    // Four possible constructors per type: base, left, right, or both fields.
+    static List<List<Integer>> populate(AdtDeclaration d, int mask, List<IxType> refs) {
+        var constructors = new ArrayList<List<Integer>>();
+        for (int bits = 0; bits < 4; bits++) {
+            if ((mask & (1 << bits)) == 0) continue;
+            var ids = new ArrayList<Integer>();
+            var fields = new ArrayList<kotlin.Pair<String, IxType>>();
+            for (int j = 0; j < 2; j++) if ((bits & (1 << j)) != 0) {
+                ids.add(j);
+                fields.add(new kotlin.Pair<>("f" + j, refs.get(j)));
+            }
+            constructors.add(ids);
+            d.getVariants().add(new AdtVariant("C" + bits, fields));
+        }
+        return constructors;
+    }
+
+    static void recursiveTypes() {
+        System.out.println("""
+            open Ixion.Matching.Inhabitation
+            def checkGraph (a b : List (List Nat)) (root : Nat) (actual : Bool) : IO Unit := do
+              let g : Graph := fun i => if i = 0 then a else b
+              unless search g true 65 [] root == actual do
+                throw (IO.userError s!"inhabitation mismatch {a} {b} root {root}")
+            """);
+        for (int mask = 0; mask < 256; mask++) {
+            var left = declaration("Left");
+            var right = declaration("Right");
+            List<IxType> refs = List.of(left.applied(List.of()), right.applied(List.of()));
+            var a = populate(left, mask & 15, refs);
+            var b = populate(right, mask >> 4, refs);
+            for (int i = 0; i < 2; i++) {
+                var box = declaration("Box");
+                box.getVariants().add(new AdtVariant("Wrap", List.of(new kotlin.Pair<>("x", refs.get(i)))));
+                var ctors = PatternChecker.Companion.universe(box.applied(List.of()));
+                if (ctors == null) throw new AssertionError("unknown Box universe");
+                System.out.printf("#eval checkGraph %s %s %d %s%n", a, b, i, !ctors.isEmpty());
+            }
+        }
+        System.err.println("512 recursive type inhabitation checks");
+    }
+
     public static void main(String[] args) {
         var patterns = List.of(pattern(null), pattern(true), pattern(false));
         var queries = new ArrayList<List<CoverPattern>>();
@@ -148,6 +194,7 @@ class ExportCoverage {
         lists(prefixes);
         variants(false);
         variants(true);
+        recursiveTypes();
         System.err.println("36 enum coverage checks");
         System.err.println("512 Boolean matrices × 9 usefulness queries");
     }
