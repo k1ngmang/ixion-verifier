@@ -21,3 +21,5 @@ cp=$(cd "$ixion" && ./gradlew -q -I "$work/classpath.gradle" verifierClasspath)
 lake env lean "$work/Checks.lean"
 "$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportTypes.java > "$work/TypeChecks.lean"
 lake env lean -DwarningAsError=true "$work/TypeChecks.lean"
+"$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportStructural.java > "$work/StructuralChecks.lean"
+lake env lean -DwarningAsError=true "$work/StructuralChecks.lean"
