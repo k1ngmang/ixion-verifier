@@ -132,3 +132,14 @@ example : common [.finite [1], .top] = .top := by decide
 #print axioms permutation_invariant
 #print axioms pairwise_loses_alternative
 end CommonChecks
+
+namespace RemappingChecks
+open Ixion.Types.Remapping
+
+example : target [2, 3] 1 = none := by decide
+example : target [1, 2, 3] 1 = some 1 := by decide
+example : mapping [2, 4] [0, 1, 4] = [(0, 2), (1, 2)] := by decide
+example : convert (mapping [2, 4] [0, 1, 4]) 4 = 4 := by decide
+#print axioms runtime_safe
+#print axioms convert_target
+end RemappingChecks

@@ -1,5 +1,6 @@
 import com.kingmang.ixion.runtime.*;
 import com.kingmang.ixion.typechecker.SemanticTypes;
+import com.kingmang.ixion.typechecker.Coercions;
 import com.kingmang.ixion.types.DeclarationId;
 import com.kingmang.ixion.types.DeclarationKind;
 import com.kingmang.ixion.types.TypeParameter;
@@ -101,6 +102,43 @@ class ExportTypes {
         System.err.printf("%d common type checks%n", 1 + samples.size() * samples.size() * samples.size());
     }
 
+    // Numeric IDs follow rank. Include a non-numeric alternative to test identity.
+    static void remapping() {
+        var kinds = List.of(BuiltInType.CHAR, BuiltInType.INT, BuiltInType.FLOAT,
+            BuiltInType.DOUBLE, BuiltInType.BOOLEAN);
+        List<Object> values = List.of('λ', 16_777_217, 3.5f, -9.0d, false);
+        var sets = new ArrayList<List<Integer>>();
+        for (int mask = 0; mask < 1 << kinds.size(); mask++) {
+            var ids = new ArrayList<Integer>();
+            for (int i = 0; i < kinds.size(); i++)
+                if ((mask & (1 << i)) != 0) ids.add(i);
+            if (ids.size() >= 2) sets.add(ids);
+        }
+        int conversions = 0;
+        for (var dst : sets) for (var src : sets) {
+            var expected = new com.kingmang.ixion.runtime.UnionType(dst.stream().map(kinds::get).toList());
+            var actual = new com.kingmang.ixion.runtime.UnionType(src.stream().map(kinds::get).toList());
+            boolean accepted = TypeRelations.INSTANCE.isAssignable(
+                SemanticTypes.INSTANCE.of(expected), SemanticTypes.INSTANCE.of(actual));
+            System.out.printf("example : assignable Common.widen (.finite %s) (.finite %s) = %s := by decide%n",
+                dst, src, accepted);
+            if (!accepted) continue;
+            String table = Coercions.INSTANCE.unionMapping(expected, actual);
+            for (int x : src) {
+                Object input = values.get(x);
+                Object output = UnionCoercions.convert(input, table);
+                int y = kinds.indexOf(Coercions.INSTANCE.unionTarget(expected, kinds.get(x)));
+                if (y < 0 || output.getClass() != values.get(y).getClass())
+                    throw new AssertionError("Wrong tag for " + x + " with " + table);
+                if (x == y && output != input) throw new AssertionError("Lost identity for " + x);
+                System.out.printf("example : Remapping.convert (Remapping.mapping %s %s) %d = %d := by decide%n",
+                    dst, src, x, y);
+                conversions++;
+            }
+        }
+        System.err.printf("%d union pairs, %d runtime tag checks%n", sets.size() * sets.size(), conversions);
+    }
+
     public static void main(String[] args) {
         System.out.println("""
             import Ixion
@@ -128,6 +166,7 @@ class ExportTypes {
         forms.add(any);
         substitutions(forms);
         commonTypes();
+        remapping();
         for (Sample dst : forms) {
             for (Sample src : forms) {
                 union(List.of(dst, src, never, dst));

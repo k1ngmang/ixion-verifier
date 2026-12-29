@@ -4,6 +4,7 @@
 
 ### Added
 
+- [Union remapping](Ixion/Types/Remapping.lean) — proved that accepted conversions produce a destination tag and leave exact alternatives unchanged. Checked the compiler’s descriptor mapping and runtime tags for numeric and Boolean unions.
 - [Common types](Ixion/Types/Common.lean) — proved that the inferred type accepts each input and is independent of input order, duplicate branches and `never`. Added a counterexample to pairwise inference and 730 comparisons with Kotlin.
 - [Generic substitution](Ixion/Types/Substitution.lean) — proved identity, composition, owner isolation and preservation of assignment under resolved simultaneous substitutions for non-union types.
 - [Structural types](Ixion/Types/Structural.lean) — proved invariance of lists, tuples, functions and generic applications in the non-union fragment. Parameter identity uses the declaring owner and index. Unresolved components block assignment even across `never` and `any`.

@@ -9,3 +9,4 @@ import Ixion.Types.Assignability
 import Ixion.Types.Structural
 import Ixion.Types.Substitution
 import Ixion.Types.Common
+import Ixion.Types.Remapping
