@@ -1,5 +1,8 @@
 import com.kingmang.ixion.runtime.*;
 import com.kingmang.ixion.typechecker.SemanticTypes;
+import com.kingmang.ixion.types.DeclarationId;
+import com.kingmang.ixion.types.DeclarationKind;
+import com.kingmang.ixion.types.TypeParameter;
 import com.kingmang.ixion.types.PrimitiveType;
 import com.kingmang.ixion.types.Type;
 import com.kingmang.ixion.types.TypeRelations;
@@ -52,6 +55,25 @@ class ExportTypes {
         return new Sample(raw, sem, jvm);
     }
 
+    static void substitutions(List<Sample> forms) {
+        var owner = new DeclarationId("sample", "f", DeclarationKind.FUNCTION);
+        var t = new TypeParameter(owner, 0, "T");
+        var relations = TypeRelations.INSTANCE;
+        for (Sample base : forms) {
+            Type destination = UnionType.Companion.of(List.of(t, base.semantic()));
+            System.out.printf("example : assignable widen (normalize (.union (.atom 4) %s)) (.finite [0]) = %s := by decide%n",
+                base.input(), relations.isAssignable(destination, PrimitiveType.INT));
+            for (Sample replacement : forms) {
+                Type result = relations.substitute(destination, Map.of(t, replacement.semantic()));
+                System.out.printf("example : normalize (substitute (fun i => if i = 4 then %s else .atom i) " +
+                    "(.union (.atom 4) %s)) = %s := by decide%n", replacement.input(), base.input(), form(result));
+                System.out.printf("example : assignable widen %s (.finite [0]) = %s := by decide%n",
+                    form(result), relations.isAssignable(result, PrimitiveType.INT));
+            }
+        }
+        System.err.printf("%d union substitutions with int assignment checks%n", forms.size() * forms.size());
+    }
+
     public static void main(String[] args) {
         System.out.println("""
             import Ixion
@@ -77,6 +99,7 @@ class ExportTypes {
             forms.add(union(members));
         }
         forms.add(any);
+        substitutions(forms);
         for (Sample dst : forms) {
             for (Sample src : forms) {
                 union(List.of(dst, src, never, dst));
