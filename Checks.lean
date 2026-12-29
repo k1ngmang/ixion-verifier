@@ -1,5 +1,18 @@
 import Ixion
 
+namespace IntegerChecks
+open Ixion.Integer
+
+example : run .div (BitVec.ofInt 32 (-7)) 3 = some (BitVec.ofInt 32 (-2)) := by decide
+example : run .rem (BitVec.ofInt 32 (-7)) 3 = some (BitVec.ofInt 32 (-1)) := by decide
+example : run .div 0x80000000 0xffffffff = some 0x80000000 := by decide
+example : eval (fun _ => 0) (fold (.bin .mul (.lit 0) (.bin .div (.lit 7) (.lit 0)))) =
+    none := by decide
+
+#print axioms fold_correct
+#print axioms fold_size
+end IntegerChecks
+
 open Ixion.Boolean
 
 private def a := Expr.var 0

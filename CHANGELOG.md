@@ -14,3 +14,8 @@
 - [Numeric conversions](Ixion/Types/Widening.lean) — proved that numeric widening is transitive and that conversion to a normalized numeric union prefers an exact match. Without one, exactly one alternative must accept the source type.
 - [Compiler integration](scripts/check-ixion.sh) — added checks for 50 pairs of expressions captured before and after Ixion’s Kotlin Boolean optimizer runs. Lean checks each pair for equivalence under every Boolean assignment and verifies that the output tree is no larger.
 - [Continuous integration](.github/workflows/lean.yml) — added proof builds and example checks on pushes and pull requests.
+
+### Integer folding
+
+- [Signed 32-bit arithmetic](Ixion/Optimizer/Integer.lean) — proved that reference folding preserves values and division-by-zero failures without growing the expression tree. Added counterexamples to clamping on overflow.
+- Run `./scripts/check-ixion.sh /path/to/ixion --integers` to compare 320 arithmetic cases with the JVM and Ixion. This separate diagnostic exits nonzero on disagreement. At Ixion `c2c2cee`, the model matches the JVM in all cases and detects 39 optimizer discrepancies.

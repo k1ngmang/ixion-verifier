@@ -1,3 +1,4 @@
+import Ixion.Optimizer.Integer
 import Ixion.Optimizer.Boolean
 import Ixion.Types.Widening
 import Ixion.Types.UnionSubstitution

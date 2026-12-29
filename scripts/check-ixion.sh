@@ -17,7 +17,15 @@ rootProject {
 }
 GRADLE
 cp=$(cd "$ixion" && ./gradlew -q -I "$work/classpath.gradle" verifierClasspath)
-"${JAVA_HOME:?set JAVA_HOME to JDK 21}/bin/java" -cp "$cp" scripts/Export.java > "$work/Checks.lean"
+: "${JAVA_HOME:?set JAVA_HOME to JDK 21}"
+# Opt in separately so existing compiler discrepancies are visible as failures.
+if [[ "${2:-}" == "--integers" ]]; then
+  "$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportIntegers.java > "$work/IntegerChecks.lean"
+  lake env lean -DwarningAsError=true "$work/IntegerChecks.lean" | tee "$work/results"
+  if grep -q '^Mismatch:' "$work/results"; then exit 1; fi
+  exit 0
+fi
+"$JAVA_HOME/bin/java" -cp "$cp" scripts/Export.java > "$work/Checks.lean"
 lake env lean "$work/Checks.lean"
 "$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportTypes.java > "$work/TypeChecks.lean"
 lake env lean -DwarningAsError=true "$work/TypeChecks.lean"
