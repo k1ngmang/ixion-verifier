@@ -8,3 +8,4 @@ import Ixion.Matching.Lists
 import Ixion.Types.Assignability
 import Ixion.Types.Structural
 import Ixion.Types.Substitution
+import Ixion.Types.Common

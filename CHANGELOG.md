@@ -4,6 +4,7 @@
 
 ### Added
 
+- [Common types](Ixion/Types/Common.lean) — proved that the inferred type accepts each input and is independent of input order, duplicate branches and `never`. Added a counterexample to pairwise inference and 730 comparisons with Kotlin.
 - [Generic substitution](Ixion/Types/Substitution.lean) — proved identity, composition, owner isolation and preservation of assignment under resolved simultaneous substitutions for non-union types.
 - [Structural types](Ixion/Types/Structural.lean) — proved invariance of lists, tuples, functions and generic applications in the non-union fragment. Parameter identity uses the declaring owner and index. Unresolved components block assignment even across `never` and `any`.
 - [Union normalization](Ixion/Types/Union.lean) — proved that normalization preserves the set of alternatives and produces a unique, duplicate-free form regardless of nesting or order. Repeating normalization leaves the result unchanged. `never` contributes no alternatives and `any` absorbs the whole union.
