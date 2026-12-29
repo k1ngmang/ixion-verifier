@@ -39,6 +39,12 @@ example : useful [[]] [] = false := by decide
 
 #print axioms useful_correct
 #print axioms checked_case
+open Ixion.Matching.Lists
+example : exhaustive [⟨[], false⟩, ⟨[none], true⟩] = true := by decide
+example : exhaustive [⟨[], false⟩, ⟨[none], false⟩] = false := by decide
+example : exhaustive [⟨[], false⟩, ⟨[some true], true⟩, ⟨[some false], true⟩] = true := by decide
+#print axioms exhaustive_correct
+#print axioms safe_element
 end CoverageChecks
 
 #print axioms rewrite_correct
