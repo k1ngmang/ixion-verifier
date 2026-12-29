@@ -27,6 +27,8 @@ if [[ "${2:-}" == "--integers" ]]; then
 fi
 "$JAVA_HOME/bin/java" -cp "$cp" scripts/Export.java > "$work/Checks.lean"
 lake env lean "$work/Checks.lean"
+"$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportCoverage.java > "$work/CoverageChecks.lean"
+lake env lean -DwarningAsError=true "$work/CoverageChecks.lean"
 "$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportTypes.java > "$work/TypeChecks.lean"
 lake env lean -DwarningAsError=true "$work/TypeChecks.lean"
 "$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportStructural.java > "$work/StructuralChecks.lean"
