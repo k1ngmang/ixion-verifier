@@ -21,3 +21,8 @@
 
 - [Signed 32-bit arithmetic](Ixion/Optimizer/Integer.lean) — proved that reference folding preserves values and division-by-zero failures without growing the expression tree. Added counterexamples to clamping on overflow.
 - Run `./scripts/check-ixion.sh /path/to/ixion --integers` to compare 320 arithmetic cases with the JVM and Ixion. This separate diagnostic exits nonzero on disagreement. At Ixion `c2c2cee`, the model matches the JVM in all cases and detects 39 optimizer discrepancies.
+
+### JVM character arithmetic
+
+- [Character remainder](Ixion/Codegen/CharRemainder.lean) — proved that signed JVM `IREM` on zero-extended UTF-16 code units agrees with unsigned 16-bit remainder, including failure on a zero divisor.
+- Run `./scripts/check-ixion.sh /path/to/ixion --char-remainder` to compare 290 JVM executions with Lean. Each optimization mode checks a literal expression and all pairs of 12 code units. The check detects the missing instruction at Ixion `74fa982` and passes at `b8d933c`.
