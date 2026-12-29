@@ -38,6 +38,29 @@ class ExportStructural {
         };
     }
 
+    static void substitutions(List<Type> samples) {
+        // Lean functions encode Kotlin's simultaneous map lookup.
+        System.out.println("""
+            def p : Param := ⟨⟨"demo", "Box", .struct⟩, 0⟩
+            def q : Param := ⟨⟨"other", "Box", .struct⟩, 0⟩
+            def chain (k : Param) : Ty :=
+              if k = p then .param q else if k = q then .num .int else .param k
+            """);
+        Map<String, Map<TypeParameter, Type>> maps = new LinkedHashMap<>();
+        maps.put("Ty.param", Map.of());
+        maps.put("(replace p .any)", Map.of(t, ANY));
+        maps.put("(replace p .never)", Map.of(t, NEVER));
+        maps.put("(replace p (.list (.param p)))", Map.of(t, new ListType(t)));
+        maps.put("chain", Map.of(t, u, u, INT));
+        for (var entry : maps.entrySet())
+            for (int i = 0; i < samples.size(); i++) {
+                Type result = TypeRelations.INSTANCE.substitute(samples.get(i), entry.getValue());
+                System.out.printf("example : subst %s t%d = %s := by decide%n",
+                    entry.getKey(), i, lean(result));
+            }
+        System.err.printf("%d substitutions%n", samples.size() * maps.size());
+    }
+
     public static void main(String[] argv) {
         System.out.println("import Ixion\nopen Ixion.Types.Structural");
         var types = new ArrayList<Type>(List.of(t, u, new TypeParameter(box, 0, "Renamed"),
@@ -51,12 +74,15 @@ class ExportStructural {
             types.add(new FunctionType(List.of(a), INT));
             types.add(new FunctionType(List.of(INT), a));
         }
+        types.add(new FunctionType(List.of(new ListType(t), u),
+            new AppliedType(box, List.of(new TupleType(List.of(t, u))))));
         for (int i = 0; i < types.size(); i++)
             System.out.printf("def t%d : Ty := %s%n", i, lean(types.get(i)));
         for (int i = 0; i < types.size(); i++)
             for (int j = 0; j < types.size(); j++)
                 System.out.printf("example : assignable t%d t%d = %s := by decide%n", i, j,
                     TypeRelations.INSTANCE.isAssignable(types.get(i), types.get(j)));
+        substitutions(types);
         System.err.printf("%d structural assignments%n", types.size() * types.size());
     }
 }
