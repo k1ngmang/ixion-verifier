@@ -1,3 +1,8 @@
+import com.kingmang.ixion.api.IxApi;
+import com.kingmang.ixion.ast.CaseExpression;
+import com.kingmang.ixion.ast.DefStatement;
+import com.kingmang.ixion.ast.ExpressionStatement;
+import java.nio.file.Files;
 import com.kingmang.ixion.runtime.*;
 import com.kingmang.ixion.typechecker.SemanticTypes;
 import com.kingmang.ixion.typechecker.Coercions;
@@ -79,7 +84,47 @@ class ExportTypes {
         System.err.printf("%d union substitutions with int assignment checks%n", forms.size() * forms.size());
     }
 
-    static void commonTypes() {
+    /** Exercise TypeCheckVisitor.common through real case expressions without an expected type. */
+    static List<Type> analyzeCases(List<List<Type>> triples, List<Type> samples) throws Exception {
+        var expressions = List.of("'a'", "1", "1.0", "1.0d", "true", "std::panic(\"stop\")",
+            "dynamic", "numbers", "mixed");
+        var program = new StringBuilder("use <std>\n");
+        for (int i = 0; i < triples.size(); i++) {
+            var arms = triples.get(i).stream().map(t -> expressions.get(samples.indexOf(t))).toList();
+            program.append("""
+                def infer%d(n: int, dynamic: any, numbers: int | float, mixed: int | bool) {
+                    case n { 0 => %s, 1 => %s, _ => %s }
+                }
+                """.formatted(i, arms.get(0), arms.get(1), arms.get(2)));
+        }
+        program.append("def main() {}\n");
+        var root = Files.createTempDirectory("ixion-case-");
+        var source = root.resolve("program.ix");
+        try {
+            Files.writeString(source, program);
+            var api = new IxApi();
+            var file = api.parse(root.toString(), "", "program.ix");
+            api.analyze(false);
+            var results = new ArrayList<Type>();
+            for (var stmt : file.getStatements()) {
+                if (!(stmt instanceof DefStatement fn) || !fn.identifier().startsWith("infer")) continue;
+                var expr = (ExpressionStatement) fn.getBody().getStatements().getFirst();
+                var match = (CaseExpression) expr.getExpression();
+                var arms = match.getBranches().stream()
+                    .map(branch -> SemanticTypes.INSTANCE.of(branch.getBody().getRealType())).toList();
+                if (!arms.equals(triples.get(results.size())))
+                    throw new AssertionError(fn.identifier() + " unexpected branch types " + arms);
+                results.add(SemanticTypes.INSTANCE.of(match.getRealType()));
+            }
+            if (results.size() != triples.size()) throw new AssertionError("Missing case expressions");
+            return results;
+        } finally {
+            Files.deleteIfExists(source);
+            Files.deleteIfExists(root);
+        }
+    }
+
+    static void commonTypes() throws Exception {
         // The common-type model uses numeric rank IDs, starting with char.
         var ids = List.of(PrimitiveType.CHAR, PrimitiveType.INT, PrimitiveType.FLOAT,
             PrimitiveType.DOUBLE, PrimitiveType.BOOL);
@@ -91,15 +136,21 @@ class ExportTypes {
         var relations = TypeRelations.INSTANCE;
         System.out.println("example : Common.common [] = " + form(relations.commonType(List.of()), ids)
             + " := by decide");
-        for (Type a : samples) for (Type b : samples) for (Type c : samples) {
-            var inputs = List.of(a, b, c);
+        var triples = new ArrayList<List<Type>>();
+        for (Type a : samples) for (Type b : samples) for (Type c : samples) triples.add(List.of(a, b, c));
+        var inferred = analyzeCases(triples, samples);
+        for (int i = 0; i < triples.size(); i++) {
+            var inputs = triples.get(i);
             Type result = relations.commonType(inputs);
+            if (!result.equals(inferred.get(i)))
+                throw new AssertionError("case " + i + " " + inputs + " inferred " + inferred.get(i) +
+                    ", TypeRelations returned " + result);
             for (Type input : inputs)
                 if (!relations.isAssignable(result, input)) throw new AssertionError(inputs);
             System.out.printf("example : Common.common %s = %s := by decide%n",
                 inputs.stream().map(t -> form(t, ids)).toList(), form(result, ids));
         }
-        System.err.printf("%d common type checks%n", 1 + samples.size() * samples.size() * samples.size());
+        System.err.printf("%d common types, %d checked case expressions%n", 1 + triples.size(), inferred.size());
     }
 
     // Numeric IDs follow rank. Include a non-numeric alternative to test identity.
@@ -139,7 +190,7 @@ class ExportTypes {
         System.err.printf("%d union pairs, %d runtime tag checks%n", sets.size() * sets.size(), conversions);
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         System.out.println("""
             import Ixion
             open Ixion.Types.Union
