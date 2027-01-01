@@ -6,6 +6,7 @@ import Ixion.Types.UnionSubstitution
 import Ixion.Types.Union
 import Ixion.Matching.Boolean
 import Ixion.Matching.Lists
+import Ixion.Matching.Variants
 import Ixion.Types.Assignability
 import Ixion.Types.Structural
 import Ixion.Types.Substitution

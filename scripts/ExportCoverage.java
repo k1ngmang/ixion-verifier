@@ -4,6 +4,11 @@ import com.kingmang.ixion.runtime.IxType;
 import com.kingmang.ixion.runtime.CollectionUtil;
 import com.kingmang.ixion.runtime.MatchRuntime;
 import com.kingmang.ixion.runtime.ListType;
+import com.kingmang.ixion.runtime.AdtDeclaration;
+import com.kingmang.ixion.runtime.AdtVariant;
+import com.kingmang.ixion.runtime.NeverType;
+import com.kingmang.ixion.types.DeclarationId;
+import com.kingmang.ixion.types.DeclarationKind;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -78,6 +83,42 @@ class ExportCoverage {
         System.err.printf("%d list matches, 256 coverage queries%n", 31 * plans.size());
     }
 
+    static void variants(boolean emptyPayload) {
+        var id = new DeclarationId("demo", "Choice", DeclarationKind.ADT);
+        var decl = new AdtDeclaration(id, List.of());
+        var first = new AdtVariant("Empty", List.of());
+        IxType payload = emptyPayload ? NeverType.INSTANCE : BuiltInType.BOOLEAN;
+        var second = new AdtVariant("Item", List.of(new kotlin.Pair<>("value", payload)));
+        decl.getVariants().addAll(List.of(first, second));
+        var type = decl.applied(List.of());
+        var empty = PatternChecker.Companion.adtConstructor(type, first);
+        var item = PatternChecker.Companion.adtConstructor(type, second);
+        var candidates = new ArrayList<CoverPattern>();
+        var patterns = new ArrayList<String>();
+        candidates.add(pattern(null));
+        patterns.add(".wild");
+        candidates.add(new CoverPattern(empty, List.of()));
+        patterns.add("(.arm 0 [])");
+        if (!emptyPayload) {
+            for (var field : List.of(pattern(null), pattern(true), pattern(false))) {
+                candidates.add(new CoverPattern(item, List.of(field)));
+                patterns.add("(.arm 1 " + lean(List.of(field)) + ")");
+            }
+        }
+        for (int mask = 0; mask < 1 << candidates.size(); mask++) {
+            var rows = new ArrayList<List<CoverPattern>>();
+            var terms = new ArrayList<String>();
+            for (int i = 0; i < candidates.size(); i++)
+                if ((mask & (1 << i)) != 0) {
+                    rows.add(List.of(candidates.get(i)));
+                    terms.add(patterns.get(i));
+                }
+            boolean complete = new PatternCoverage().witness(rows, List.of(pattern(null)), List.of(type), 0) == null;
+            System.out.printf("example : Variants.exhaustive [⟨0, 0, false⟩, ⟨1, 1, %s⟩] %s = %s := by decide%n",
+                emptyPayload, terms, complete);
+        }
+    }
+
     public static void main(String[] args) {
         var patterns = List.of(pattern(null), pattern(true), pattern(false));
         var queries = new ArrayList<List<CoverPattern>>();
@@ -105,6 +146,9 @@ class ExportCoverage {
         for (var p : patterns) prefixes.add(List.of(p));
         prefixes.addAll(queries);
         lists(prefixes);
+        variants(false);
+        variants(true);
+        System.err.println("36 enum coverage checks");
         System.err.println("512 Boolean matrices × 9 usefulness queries");
     }
 }
