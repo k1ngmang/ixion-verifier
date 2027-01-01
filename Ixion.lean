@@ -1,5 +1,6 @@
 import Ixion.Optimizer.Integer
 import Ixion.Optimizer.Boolean
+import Ixion.Semantics.ControlFlow
 import Ixion.Types.Widening
 import Ixion.Types.UnionSubstitution
 import Ixion.Types.Union
