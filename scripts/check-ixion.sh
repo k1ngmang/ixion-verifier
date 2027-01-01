@@ -18,6 +18,11 @@ rootProject {
 GRADLE
 cp=$(cd "$ixion" && ./gradlew -q -I "$work/classpath.gradle" verifierClasspath)
 : "${JAVA_HOME:?set JAVA_HOME to JDK 21}"
+if [[ "${2:-}" == "--char-remainder" ]]; then
+  "$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportCharRemainder.java "$work" > "$work/CharChecks.lean"
+  lake env lean -DwarningAsError=true "$work/CharChecks.lean"
+  exit 0
+fi
 # Opt in separately so existing compiler discrepancies are visible as failures.
 if [[ "${2:-}" == "--integers" ]]; then
   "$JAVA_HOME/bin/java" -cp "$cp" scripts/ExportIntegers.java > "$work/IntegerChecks.lean"

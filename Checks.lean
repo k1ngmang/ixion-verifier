@@ -131,3 +131,13 @@ example : subst chain (.fn (.cons (.list (.param p)) .nil) (.param q)) =
 #print axioms subst_compose
 #print axioms subst_assignable
 end SubstitutionChecks
+
+namespace CharRemainderChecks
+open Ixion.CharRemainder
+
+example : remainder 57 50 = some 7 := by decide
+example : remainder 0xffff 0x8000 = some 0x7fff := by decide
+example : remainder 0xd800 0 = none := by decide
+
+#print axioms irem_correct
+end CharRemainderChecks
