@@ -22,21 +22,25 @@ class ExportTypes {
     static final Sample any = new Sample(".any", PrimitiveType.ANY, BuiltInType.ANY);
     static int checked = 0;
 
-    static int id(Type t) {
-        int index = atoms.indexOf(t);
+    static int id(Type t, List<PrimitiveType> ids) {
+        int index = ids.indexOf(t);
         if (index < 0) throw new AssertionError("Unexpected alternative: " + t);
         return index;
     }
 
-    // Inspect the original shape before the JVM adapter can normalize it again.
     static String form(Type t) {
+        return form(t, atoms);
+    }
+
+    // Inspect the original shape before the JVM adapter can normalize it again.
+    static String form(Type t, List<PrimitiveType> ids) {
         if (t == PrimitiveType.NEVER) return "(.finite [])";
         if (t == PrimitiveType.ANY) return ".top";
         if (t instanceof UnionType u) {
             if (u.getAlternatives().size() < 2) throw new AssertionError(u);
-            return "(.finite " + u.getAlternatives().stream().map(ExportTypes::id).sorted().toList() + ")";
+            return "(.finite " + u.getAlternatives().stream().map(a -> id(a, ids)).sorted().toList() + ")";
         }
-        return "(.finite [" + id(t) + "])";
+        return "(.finite [" + id(t, ids) + "])";
     }
 
     static Sample union(List<Sample> inputs) {
@@ -74,6 +78,29 @@ class ExportTypes {
         System.err.printf("%d union substitutions with int assignment checks%n", forms.size() * forms.size());
     }
 
+    static void commonTypes() {
+        // The common-type model uses numeric rank IDs, starting with char.
+        var ids = List.of(PrimitiveType.CHAR, PrimitiveType.INT, PrimitiveType.FLOAT,
+            PrimitiveType.DOUBLE, PrimitiveType.BOOL);
+        var samples = new ArrayList<Type>(ids);
+        samples.add(PrimitiveType.NEVER);
+        samples.add(PrimitiveType.ANY);
+        samples.add(UnionType.Companion.of(List.of(PrimitiveType.INT, PrimitiveType.FLOAT)));
+        samples.add(UnionType.Companion.of(List.of(PrimitiveType.BOOL, PrimitiveType.INT)));
+        var relations = TypeRelations.INSTANCE;
+        System.out.println("example : Common.common [] = " + form(relations.commonType(List.of()), ids)
+            + " := by decide");
+        for (Type a : samples) for (Type b : samples) for (Type c : samples) {
+            var inputs = List.of(a, b, c);
+            Type result = relations.commonType(inputs);
+            for (Type input : inputs)
+                if (!relations.isAssignable(result, input)) throw new AssertionError(inputs);
+            System.out.printf("example : Common.common %s = %s := by decide%n",
+                inputs.stream().map(t -> form(t, ids)).toList(), form(result, ids));
+        }
+        System.err.printf("%d common type checks%n", 1 + samples.size() * samples.size() * samples.size());
+    }
+
     public static void main(String[] args) {
         System.out.println("""
             import Ixion
@@ -100,6 +127,7 @@ class ExportTypes {
         }
         forms.add(any);
         substitutions(forms);
+        commonTypes();
         for (Sample dst : forms) {
             for (Sample src : forms) {
                 union(List.of(dst, src, never, dst));

@@ -131,3 +131,15 @@ example : subst chain (.fn (.cons (.list (.param p)) .nil) (.param q)) =
 #print axioms subst_compose
 #print axioms subst_assignable
 end SubstitutionChecks
+
+namespace CommonChecks
+open Ixion.Types.Common
+
+example : common [] = .finite [] := by decide
+example : common [.finite [], .finite [0], .finite [3]] = .finite [3] := by decide
+example : common [.finite [1, 2], .finite [3]] = .finite [1, 2, 3] := by decide
+example : common [.finite [1], .top] = .top := by decide
+#print axioms common_accepts
+#print axioms permutation_invariant
+#print axioms pairwise_loses_alternative
+end CommonChecks
