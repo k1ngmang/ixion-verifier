@@ -22,3 +22,7 @@
 
 - [Signed 32-bit arithmetic](Ixion/Optimizer/Integer.lean) — proved that reference folding preserves values and division-by-zero failures without growing the expression tree. Added counterexamples to clamping on overflow.
 - Run `./scripts/check-ixion.sh /path/to/ixion --integers` to compare 320 arithmetic cases with the JVM and Ixion. This separate diagnostic exits nonzero on disagreement. At Ixion `c2c2cee`, the model matches the JVM in all cases and detects 39 optimizer discrepancies.
+
+### Expression semantics
+
+- [Closed expression core](Ixion/Semantics/Core.lean) — proved progress, preservation, determinism and termination for typed, loop-free Boolean selection and 32-bit arithmetic. Evaluation can end in a value or an explicit panic or arithmetic failure.
